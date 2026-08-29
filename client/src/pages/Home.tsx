@@ -1,8 +1,8 @@
-import Terminal from '@/components/Terminal';
+import Terminal from "@/components/Terminal";
 
 /**
  * Home Page - Terminal Portfolio
- * 
+ *
  * Design Philosophy:
  * - Full-screen terminal emulator
  * - Cyberpunk aesthetic with neon colors

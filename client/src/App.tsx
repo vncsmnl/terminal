@@ -25,7 +25,7 @@ function Router() {
 
 /**
  * App Component - Terminal Portfolio
- * 
+ *
  * Design Philosophy:
  * - Dark theme with cyberpunk neon colors
  * - Full-screen terminal interface
@@ -34,9 +34,7 @@ function Router() {
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider
-        defaultTheme="dark"
-      >
+      <ThemeProvider defaultTheme="dark">
         <TooltipProvider>
           <Toaster />
           <Router />
