@@ -86,7 +86,7 @@
 
   body {
     @apply bg-background text-foreground;
-    font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+    font-family: "Menlo", "Monaco", "Courier New", monospace;
     line-height: 1.5;
   }
 
@@ -135,19 +135,23 @@
   /* Hyper Terminal Styles */
   .terminal-container {
     @apply w-full h-screen bg-background text-foreground overflow-hidden flex flex-col;
-    font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+    font-family: "Menlo", "Monaco", "Courier New", monospace;
     position: relative;
     background: linear-gradient(135deg, #000 0%, #0a0a0a 100%);
   }
 
   .terminal-container::before {
-    content: '';
+    content: "";
     position: absolute;
     top: 0;
     left: 0;
     width: 100%;
     height: 100%;
-    background: radial-gradient(ellipse at center, transparent 0%, rgba(0, 0, 0, 0.3) 100%);
+    background: radial-gradient(
+      ellipse at center,
+      transparent 0%,
+      rgba(0, 0, 0, 0.3) 100%
+    );
     pointer-events: none;
     z-index: 5;
   }
@@ -242,7 +246,6 @@
   }
 
   @keyframes blink {
-
     0%,
     49% {
       opacity: 1;
@@ -260,7 +263,7 @@
 
   .terminal-input {
     @apply bg-transparent text-foreground outline-none flex-1 ml-0;
-    font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+    font-family: "Menlo", "Monaco", "Courier New", monospace;
     font-size: 0.875rem;
     caret-color: #fff;
     color: #fff;
@@ -375,51 +378,51 @@
 
   /* Hyper Terminal Color Palette */
   .text-terminal-cyan {
-    color: #00D9FF;
+    color: #00d9ff;
   }
 
   .text-terminal-magenta {
-    color: #FF2E88;
+    color: #ff2e88;
   }
 
   .text-terminal-white {
-    color: #F8F8F2;
+    color: #f8f8f2;
   }
 
   .text-terminal-green {
-    color: #50FA7B;
+    color: #50fa7b;
   }
 
   .text-terminal-yellow {
-    color: #F1FA8C;
+    color: #f1fa8c;
   }
 
   .text-terminal-red {
-    color: #FF5555;
+    color: #ff5555;
   }
 
   .text-terminal-gray {
-    color: #6272A4;
+    color: #6272a4;
   }
 
   /* Legacy color classes - keeping for backward compatibility */
   .text-cyan-400 {
-    color: #00D9FF;
+    color: #00d9ff;
   }
 
   .text-magenta-400 {
-    color: #FF2E88;
+    color: #ff2e88;
   }
 
   .text-white {
-    color: #F8F8F2;
+    color: #f8f8f2;
   }
 
   .text-red-400 {
-    color: #FF5555;
+    color: #ff5555;
   }
 
   .text-green-400 {
-    color: #50FA7B;
+    color: #50fa7b;
   }
 }
