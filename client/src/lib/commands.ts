@@ -8,7 +8,6 @@
  * - Error handling with descriptive messages
  */
 
-import { create } from "domain";
 import {
   type FormattedOutput,
   text,
@@ -22,6 +21,130 @@ import {
 interface CommandOutput {
   content: string | FormattedOutput;
   error: boolean;
+  secretId?: SecretId;
+}
+
+const SECRET_IDS = ["signal", "root", "rwx", "bigon"] as const;
+export type SecretId = (typeof SECRET_IDS)[number];
+const SECRET_STORAGE_KEY = "terminal-portfolio:secrets";
+
+const PC_INFO = {
+  os: "Fedora Workstation 44 x86_64",
+  host: "DESKTOP-1234567",
+  kernel: "Linux 6.5.0-1009.1.2.fc44.x86_64",
+  uptime: "11 hours, 18 mins",
+  packages: "1585 (dnf)",
+  shell: "fish 4.8.1",
+  display: "1920x1080, 60 Hz",
+  wm: "WSLg 1.0.73.2 (Wayland)",
+  theme: "Yaru [GTK3]",
+  icons: "Yaru [GTK3]",
+  terminal: "VTE 0.70.0 / GNOME Terminal 3.74.0",
+  cpu: "Intel(R) Xeon(R) E5-2680 v4 (28) @ 2.39 GHz",
+  gpu: "NVIDIA GeForce RTX 5060 Ti @ 3.09 GHz (15.68 GiB) [Discrete]",
+  memory: "2.31 GiB / 15.54 GiB (15%)",
+  swap: "0 B / 4.00 GiB (0%)",
+  diskRoot: "33.77 GiB / 1006.85 GiB (3%) - ext4",
+  diskC: "870.39 GiB / 953.12 GiB (91%) - 9p",
+  diskD: "735.70 GiB / 953.87 GiB (77%) - 9p",
+  diskE: "295.37 GiB / 474.35 GiB (62%) - 9p",
+  localIp: "172.17.131.94/20",
+  locale: "C.UTF-8",
+} as const;
+
+const PC_SETUP_SECTIONS = [
+  {
+    title: "SYSTEM",
+    fields: [
+      ["OS", PC_INFO.os],
+      ["Host", PC_INFO.host],
+      ["Kernel", PC_INFO.kernel],
+      ["Uptime", PC_INFO.uptime],
+      ["Packages", PC_INFO.packages],
+      ["Shell", PC_INFO.shell],
+    ],
+  },
+  {
+    title: "DESKTOP",
+    fields: [
+      ["Display", PC_INFO.display],
+      ["WM", PC_INFO.wm],
+      ["Theme", PC_INFO.theme],
+      ["Icons", PC_INFO.icons],
+      ["Terminal", PC_INFO.terminal],
+    ],
+  },
+  {
+    title: "HARDWARE",
+    fields: [
+      ["CPU", PC_INFO.cpu],
+      ["GPU", PC_INFO.gpu],
+      ["Memory", PC_INFO.memory],
+      ["Swap", PC_INFO.swap],
+    ],
+  },
+  {
+    title: "STORAGE",
+    fields: [
+      ["Disk (/) ", PC_INFO.diskRoot],
+      ["Disk (/mnt/c)", PC_INFO.diskC],
+      ["Disk (/mnt/d)", PC_INFO.diskD],
+      ["Disk (/mnt/e)", PC_INFO.diskE],
+    ],
+  },
+  {
+    title: "NETWORK",
+    fields: [["Local IP (eth0)", PC_INFO.localIp]],
+  },
+  {
+    title: "LOCALE",
+    fields: [["Locale", PC_INFO.locale]],
+  },
+] as const;
+
+function getDiscoveredSecrets(): SecretId[] {
+  try {
+    const stored: unknown = JSON.parse(
+      window.localStorage.getItem(SECRET_STORAGE_KEY) ?? "[]"
+    );
+    return Array.isArray(stored)
+      ? [
+          ...new Set(
+            stored.filter((id): id is SecretId => SECRET_IDS.includes(id))
+          ),
+        ]
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function getSecretProgress() {
+  return getDiscoveredSecrets();
+}
+
+export function registerSecret(id: SecretId) {
+  const found = getDiscoveredSecrets();
+  if (found.includes(id)) {
+    return {
+      newlyFound: false,
+      count: found.length,
+      complete: found.length === SECRET_IDS.length,
+    };
+  }
+
+  const updated = [...found, id];
+  try {
+    // react-doctor-disable-next-line auth-token-in-web-storage -- this stores only public achievement IDs, never credentials
+    window.localStorage.setItem(SECRET_STORAGE_KEY, JSON.stringify(updated));
+  } catch {
+    // Keep the discovery playable when browser storage is unavailable.
+  }
+  return {
+    newlyFound: true,
+    count: updated.length,
+    complete: updated.length === SECRET_IDS.length,
+  };
 }
 
 const PORTFOLIO_DATA = {
@@ -43,10 +166,10 @@ const PORTFOLIO_DATA = {
   },
   projects: [
     {
-      name: "astar_msa_rust",
+      name: "PA-Star 3",
       description:
-        "PA-Star is a software that performs a parallel A-Star search to solve the Multiple Sequence Alignment (MSA) problem.",
-      link: "https://github.com/vncsmnl/astar_msa_rust",
+        "A C++ parallel A* implementation for multiple sequence alignment, with SIMD and workload distribution for asymmetric processors.",
+      link: "https://github.com/vncsmnl/astar_msa",
     },
     {
       name: "pa-star-rv",
@@ -60,6 +183,24 @@ const PORTFOLIO_DATA = {
         "A web-based interface for running Multiple Sequence Alignment (MSA) using A-Star and PA-Star algorithms.",
       link: "https://github.com/vncsmnl/msa_app",
     },
+    {
+      name: "rwx",
+      description:
+        "A Rust terminal app for inspecting and editing Unix permissions and ownership, with safe recursive operations.",
+      link: "https://github.com/vncsmnl/rwx",
+    },
+    {
+      name: "BigON",
+      description:
+        "A VS Code extension that estimates time and space complexity through static AST analysis and explains the result.",
+      link: "https://github.com/vncsmnl/BigON",
+    },
+    {
+      name: "romodoro",
+      description:
+        "Romodoro is a desktop clock, stopwatch, and Pomodoro timer built with Avalonia for Windows, macOS, and Linux.",
+      link: "https://github.com/vncsmnl/romodoro",
+    },
   ],
   stack: [
     { category: "Frontend", tech: "React, TypeScript, Tailwind CSS" },
@@ -68,24 +209,95 @@ const PORTFOLIO_DATA = {
       category: "Frameworks",
       tech: "LangChain, CrewAI, OpenAI API, Hugging Face",
     },
-    { category: "Database", tech: "PostgreSQL, SQLite, FAISS" },
-    { category: "DevOps", tech: "Docker, GitHub Actions, AWS, Kubernetes" },
-    { category: "Tools", tech: "Git, Latex, Ollama, " },
+    { category: "Database", tech: "PostgreSQL, SQLite, ChromaDB, DuckDB" },
+    {
+      category: "DevOps",
+      tech: "Docker, GitHub Actions, CI/CD, AWS, Kubernetes",
+    },
+    { category: "Tools", tech: "Git, LaTeX, Ollama, Llama.cpp, vLLM" },
   ],
   resume: "https://vinicius.is-a.dev/cv/pdf",
 };
+
+const SITE_DESTINATIONS = {
+  portfolio: { label: "Portfolio", url: PORTFOLIO_DATA.social.portfolio },
+  linktree: { label: "Linktree", url: PORTFOLIO_DATA.social.linktree },
+  github: { label: "GitHub", url: PORTFOLIO_DATA.social.github },
+  linkedin: { label: "LinkedIn", url: PORTFOLIO_DATA.social.linkedin },
+  twitter: { label: "Twitter", url: PORTFOLIO_DATA.social.twitter },
+  blog: { label: "Blog", url: "https://vini.thedev.id/blog/" },
+  videos: { label: "YouTube", url: "https://youtube.com/@vncsmnl" },
+  podcasts: { label: "Spotify", url: "https://spotify.com/vncsmnl" },
+  resume: { label: "Resume", url: PORTFOLIO_DATA.resume },
+};
+
+const DESTINATIONS: Record<string, { label: string; url: string }> = {
+  ...SITE_DESTINATIONS,
+  ...Object.fromEntries(
+    PORTFOLIO_DATA.projects.map(project => [
+      project.name.toLowerCase(),
+      { label: project.name, url: project.link },
+    ])
+  ),
+};
+
+function openDestination(slug: string | undefined): CommandOutput {
+  const destinationName = slug?.trim().toLowerCase();
+  const destination =
+    destinationName && Object.hasOwn(DESTINATIONS, destinationName)
+      ? DESTINATIONS[destinationName]
+      : undefined;
+  if (!destination) {
+    return {
+      content: [
+        text.error("Unknown destination. "),
+        text.default("Run "),
+        text.primary("map", true),
+        text.default(" to see valid names.\n"),
+      ],
+      error: true,
+    };
+  }
+
+  window.open(destination.url, "_blank", "noopener,noreferrer");
+  return {
+    content: combine(
+      createHeader(`OPENING ${destination.label}`),
+      createLink("Destination:", destination.url)
+    ),
+    error: false,
+  };
+}
 
 const commands: Record<string, (args: string[]) => Promise<CommandOutput>> = {
   help: async () => {
     const output = combine(createHeader("AVAILABLE COMMANDS"), [
       text.primary("about       ", true),
       text.default("- Learn about me\n"),
+      text.primary("work        ", true),
+      text.default("- Trace my current work\n"),
+      text.primary("research    ", true),
+      text.default("- Follow the research thread\n"),
+      text.primary("secrets     ", true),
+      text.default("- Check discovered traces\n"),
+      text.primary("fastfetch   ", true),
+      text.default("- Inspect this node\n"),
+      text.primary("setup       ", true),
+      text.default("- Inspect my workstation setup\n"),
+      text.primary("fortune     ", true),
+      text.default("- Consult the archive\n"),
+      text.primary("matrix      ", true),
+      text.default("- Catch a passing signal\n"),
       text.primary("blog        ", true),
       text.default("- View my blog posts\n"),
       text.primary("social      ", true),
       text.default("- Display social network links\n"),
       text.primary("projects    ", true),
       text.default("- View my coding projects\n"),
+      text.primary("map         ", true),
+      text.default("- Map sites and projects\n"),
+      text.primary("open <name> ", true),
+      text.default("- Open a mapped destination\n"),
       text.primary("stack       ", true),
       text.default("- View my current tech stack\n"),
       text.primary("videos      ", true),
@@ -100,8 +312,6 @@ const commands: Record<string, (args: string[]) => Promise<CommandOutput>> = {
       text.default("- See my email address\n"),
       text.primary("gui         ", true),
       text.default("- Check my website\n"),
-      text.primary("sudo        ", true),
-      text.default("- Execute a command as another user\n"),
       text.primary("clear       ", true),
       text.default("- Clear terminal screen\n"),
       text.primary("reload      ", true),
@@ -123,6 +333,186 @@ const commands: Record<string, (args: string[]) => Promise<CommandOutput>> = {
       text.default(PORTFOLIO_DATA.about.location + "\n"),
     ]);
     return { content: output, error: false };
+  },
+
+  work: async () => ({
+    content: combine(createHeader("CURRENT NODE"), [
+      text.default("Senior Developer at IGESDF.\n"),
+      text.muted(
+        "Data architecture, service integration, cataloging pipelines, and local LLM workflows.\n"
+      ),
+    ]),
+    error: false,
+  }),
+
+  research: async () => ({
+    content: combine(createHeader("RESEARCH THREAD"), [
+      text.default(
+        "Computer Science shaped by a Biomedicine background: bioinformatics, multiple sequence alignment, parallel search, and algorithm optimization.\n\n"
+      ),
+      ...createLink("PA-Star3:", "https://github.com/vncsmnl/astar_msa"),
+      text.muted("The path continues through `projects`.\n"),
+    ]),
+    error: false,
+  }),
+
+  secrets: async () => {
+    const found = getSecretProgress();
+    const traces: [SecretId, string][] = [
+      ["signal", "UNKNOWN SIGNAL"],
+      ["root", "ROOT NOTE"],
+      ["rwx", "PERMISSION MANUAL"],
+      ["bigon", "COMPLEXITY MANUAL"],
+    ];
+    return {
+      content: combine(createHeader("TRACE INDEX"), [
+        text.accent(
+          `${found.length}/${SECRET_IDS.length} traces recovered\n\n`,
+          true
+        ),
+        ...traces.flatMap(([id, label], index) => [
+          text.muted(`${String(index + 1).padStart(2, "0")} `),
+          found.includes(id)
+            ? text.primary(`${label} [RECOVERED]\n`, true)
+            : text.muted(`${label} [SEALED]\n`),
+        ]),
+        ...(found.length === SECRET_IDS.length
+          ? [
+              text.default("\n"),
+              text.accent("ACHIEVEMENT UNLOCKED: CARTOGRAPHER\n", true),
+            ]
+          : []),
+      ]),
+      error: false,
+    };
+  },
+
+  fastfetch: async () => {
+    const logo = [
+      "      /\\",
+      "     /  \\",
+      "    / /\\ \\",
+      "   / /  \\ \\",
+      "  / /____\\ \\",
+      " /__________\\",
+    ];
+    const details: [string, string][] = [
+      ["OS", PC_INFO.os],
+      ["Host", PC_INFO.host],
+      ["Kernel", PC_INFO.kernel],
+      ["Uptime", PC_INFO.uptime],
+      ["Packages", PC_INFO.packages],
+      ["Shell", PC_INFO.shell],
+      ["Display", PC_INFO.display],
+      ["WM", PC_INFO.wm],
+      ["Terminal", PC_INFO.terminal],
+      ["CPU", PC_INFO.cpu],
+      ["GPU", PC_INFO.gpu],
+      ["Memory", PC_INFO.memory],
+      ["Locale", PC_INFO.locale],
+    ];
+    const isWide = typeof window === "undefined" || window.innerWidth >= 780;
+
+    if (isWide) {
+      const account = "vinic@vncsmnl";
+      const rows: FormattedOutput = [
+        text.accent(`${logo[0].padEnd(18)}  ${account}\n`, true),
+        text.accent(
+          `${logo[1].padEnd(18)}  ${"-".repeat(account.length)}\n`,
+          true
+        ),
+      ];
+      const lines = Math.max(logo.length, details.length + 2);
+
+      for (let index = 2; index < lines; index++) {
+        const logoLine = logo[index] ?? "";
+        const detail = details[index - 2];
+        rows.push(
+          text.accent(`${logoLine.padEnd(18)}  `, true),
+          ...(detail
+            ? [
+                text.primary(`${detail[0].padEnd(10)} `, true),
+                text.default(`${detail[1]}\n`),
+              ]
+            : [text.default("\n")])
+        );
+      }
+      return { content: rows, error: false };
+    }
+
+    return {
+      content: [
+        ...logo.map(line => text.accent(line + "\n", true)),
+        text.accent("vinic@vncsmnl\n", true),
+        text.muted("-------------\n"),
+        ...details.flatMap(([label, value]) => [
+          text.primary(`${label.padEnd(10)} `, true),
+          text.default(`${value}\n`),
+        ]),
+      ],
+      error: false,
+    };
+  },
+
+  setup: async () => ({
+    content: combine(
+      createHeader("VNCSMNL WORKSTATION"),
+      [
+        text.muted(
+          "This node is a Fedora Workstation 44 x86_64 running with GPU acceleration.\n\n"
+        ),
+      ],
+      ...PC_SETUP_SECTIONS.map(section =>
+        combine(
+          [text.default("\n")],
+          [text.primary(`${section.title}\n`, true)],
+          ...section.fields.map(([label, value]) =>
+            combine(
+              [text.primary(`  ${label.padEnd(15)}`, true)],
+              [text.default(`${value}\n`)]
+            )
+          )
+        )
+      )
+    ),
+    error: false,
+  }),
+
+  fortune: async () => {
+    const fortunes = [
+      "A* finds paths. Curiosity finds doors.",
+      "Every permission bit keeps a story.",
+      "Not every model needs a cloud.",
+      "A better heuristic can change the whole search.",
+      "The map is a suggestion.",
+      "Parallelism depends on the shape of the work.",
+      "Some complexity only appears after you inspect it.",
+      "The terminal is only pretending to be a shell.",
+    ];
+    const fortune = fortunes[Math.floor(Math.random() * fortunes.length)];
+    return {
+      content: combine(createHeader("ARCHIVE FRAGMENT"), [
+        text.accent(`“${fortune}”\n`),
+      ]),
+      error: false,
+    };
+  },
+
+  matrix: async () => {
+    const symbols = "0123456789ABCDEF";
+    const rain = Array.from({ length: 10 }, () =>
+      Array.from(
+        { length: 42 },
+        () => symbols[Math.floor(Math.random() * symbols.length)]
+      ).join("")
+    ).join("\n");
+    return {
+      content: combine(createHeader("MATRIX SIGNAL"), [
+        text.accent(rain + "\n"),
+        text.muted("\nSignal lost.\n"),
+      ]),
+      error: false,
+    };
   },
 
   email: async () => {
@@ -155,6 +545,73 @@ const commands: Record<string, (args: string[]) => Promise<CommandOutput>> = {
     return { content: output, error: false };
   },
 
+  map: async () => {
+    const siteLinks = Object.entries(SITE_DESTINATIONS).flatMap(
+      ([slug, destination]) => createLink(`${slug}:`, destination.url)
+    );
+    const projectLinks = PORTFOLIO_DATA.projects.flatMap(project =>
+      createLink(`${project.name}:`, project.link)
+    );
+
+    return {
+      content: combine(createHeader("NETWORK MAP"), [
+        text.primary("SITES\n", true),
+        ...siteLinks,
+        text.default("\n"),
+        text.primary("PROJECTS\n", true),
+        ...projectLinks,
+        text.muted("\nUNKNOWN NODE: signal detected. Try `scan`.\n"),
+        text.default("Use `open <name>` to jump to a destination.\n"),
+      ]),
+      error: false,
+    };
+  },
+
+  open: async args => openDestination(args.join(" ")),
+
+  // Hidden command: the map's unknown node leaves this trail.
+  scan: async () => ({
+    content: combine(createHeader("SIGNAL FOUND"), [
+      text.muted("The root left a note for curious guests.\n"),
+      text.primary("Try `sudo -i`.\n"),
+    ]),
+    error: false,
+    secretId: "signal",
+  }),
+
+  man: async args => {
+    const topic = args.join(" ");
+    if (topic === "rwx") {
+      return {
+        content: combine(createHeader("MANUAL FRAGMENT: RWX"), [
+          text.default("Three bits decide what a file can do.\n"),
+          text.muted("The same symbols name a tool in this network.\n\n"),
+          text.primary("Another manual may explain how code grows.\n"),
+          text.muted("Try `man bigon`.\n"),
+          ...createLink("Project:", "https://github.com/vncsmnl/rwx"),
+        ]),
+        error: false,
+        secretId: "rwx",
+      };
+    }
+    if (topic === "bigon") {
+      return {
+        content: combine(createHeader("MANUAL FRAGMENT: BIGON"), [
+          text.default("Static analysis found a live signal.\n"),
+          text.muted("No source was executed to reach this point.\n\n"),
+          text.primary("All traces converge. Check `secrets`.\n"),
+          ...createLink("Project:", "https://github.com/vncsmnl/BigON"),
+        ]),
+        error: false,
+        secretId: "bigon",
+      };
+    }
+    return {
+      content: [text.error(`No manual entry for ${topic || "that topic"}.\n`)],
+      error: true,
+    };
+  },
+
   stack: async () => {
     const stackItems = PORTFOLIO_DATA.stack.flatMap(item =>
       createBullet(item.category, item.tech)
@@ -171,7 +628,7 @@ const commands: Record<string, (args: string[]) => Promise<CommandOutput>> = {
         text.default("Check my articles about web\n"),
         text.default("development, best practices, and tech insights.\n\n"),
       ],
-      createLink("Blog:", "https://vini.thedev.id/blog/")
+      createLink("Blog:", DESTINATIONS.blog.url)
     );
     return { content: output, error: false };
   },
@@ -183,7 +640,7 @@ const commands: Record<string, (args: string[]) => Promise<CommandOutput>> = {
         text.default("Subscribe to my channel for tutorials and\n"),
         text.default("tech content.\n\n"),
       ],
-      createLink("YouTube:", "https://youtube.com/@vncsmnl")
+      createLink("YouTube:", DESTINATIONS.videos.url)
     );
     return { content: output, error: false };
   },
@@ -196,7 +653,7 @@ const commands: Record<string, (args: string[]) => Promise<CommandOutput>> = {
           "Coming soon! Listen to my podcast episodes on Spotify.\n\n"
         ),
       ],
-      createLink("Spotify:", "https://spotify.com/vncsmnl")
+      createLink("Spotify:", DESTINATIONS.podcasts.url)
     );
     return { content: output, error: false };
   },
@@ -220,22 +677,26 @@ const commands: Record<string, (args: string[]) => Promise<CommandOutput>> = {
   },
 
   gui: async () => {
-    // Open website in a new tab
-    window.open(PORTFOLIO_DATA.social.portfolio, "_blank", "noopener,noreferrer");
-
-    const output = combine(createHeader("OPENING WEBSITE"), [
-      text.accent("✓ Opening ", true),
-      {
-        text: PORTFOLIO_DATA.social.portfolio,
-        color: "secondary",
-        url: PORTFOLIO_DATA.social.portfolio,
-      },
-      text.accent(" in a new tab...\n", true),
-    ]);
-    return { content: output, error: false };
+    return openDestination("portfolio");
   },
 
   sudo: async (args: string[]) => {
+    if (args.join(" ").toLowerCase() === "-i") {
+      return {
+        content: combine(
+          createHeader("ROOT ACCESS GRANTED"),
+          [
+            text.accent("You found the hidden node.\n", true),
+            text.default("No root here. Just another door.\n"),
+            text.primary("Try `man rwx`.\n\n"),
+          ],
+          createLink("Next node:", PORTFOLIO_DATA.projects[0].link)
+        ),
+        error: false,
+        secretId: "root",
+      };
+    }
+
     const packages = [
       "react",
       "typescript",
@@ -393,7 +854,7 @@ const commands: Record<string, (args: string[]) => Promise<CommandOutput>> = {
 
 export async function getCommandOutput(input: string): Promise<CommandOutput> {
   const trimmed = input.trim().toLowerCase();
-  const [command, ...args] = trimmed.split(" ");
+  const [command, ...args] = trimmed.split(/\s+/);
 
   // Handle special commands
   if (command === "clear") {
@@ -405,7 +866,7 @@ export async function getCommandOutput(input: string): Promise<CommandOutput> {
   }
 
   // Execute command
-  if (command in commands) {
+  if (Object.hasOwn(commands, command)) {
     try {
       return await commands[command](args);
     } catch (error) {

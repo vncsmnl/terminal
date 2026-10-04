@@ -236,6 +236,51 @@
     color: #6c71c4;
   }
 
+  .terminal-secret {
+    color: #50fa7b;
+    animation: trace-unlock 560ms steps(2, end);
+  }
+
+  @keyframes trace-unlock {
+    0%,
+    100% {
+      color: #50fa7b;
+      text-shadow: none;
+      transform: translateX(0);
+    }
+
+    25% {
+      color: #ff2e88;
+      text-shadow:
+        2px 0 #00d9ff,
+        -2px 0 #ff2e88;
+      transform: translateX(-2px);
+    }
+
+    50% {
+      color: #00d9ff;
+      text-shadow:
+        -2px 0 #ff2e88,
+        2px 0 #00d9ff;
+      transform: translateX(2px);
+    }
+
+    75% {
+      color: #50fa7b;
+      text-shadow: none;
+      transform: translateX(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .terminal-secret {
+      animation: none;
+      color: #50fa7b;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+
   .terminal-cursor {
     @apply inline-block bg-foreground;
     width: 8px;

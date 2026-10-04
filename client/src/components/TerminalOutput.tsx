@@ -7,7 +7,7 @@ import type {
 
 interface TerminalLine {
   id: string;
-  type: "command" | "output" | "error" | "info" | "welcome";
+  type: "command" | "output" | "error" | "info" | "welcome" | "secret";
   content: string | FormattedOutput;
   command?: string;
   displayedContent?: string | FormattedOutput;
@@ -17,6 +17,35 @@ interface TerminalLine {
 interface TerminalOutputProps {
   line: TerminalLine;
 }
+
+type OutputType = Exclude<TerminalLine["type"], "command">;
+
+const OUTPUT_CLASSES: Record<OutputType, string> = {
+  output: "terminal-output",
+  error: "terminal-output text-terminal-red",
+  info: "terminal-output text-terminal-cyan",
+  welcome: "text-terminal-cyan",
+  secret: "terminal-output terminal-secret",
+};
+
+const OUTPUT_ATTRIBUTES: Record<
+  OutputType,
+  { role?: "status"; "aria-live"?: "polite" }
+> = {
+  output: {},
+  error: {},
+  info: {},
+  welcome: {},
+  secret: { role: "status", "aria-live": "polite" },
+};
+
+const INHERIT_TEXT_COLOR: Record<OutputType, boolean> = {
+  output: false,
+  error: false,
+  info: false,
+  welcome: false,
+  secret: true,
+};
 
 /**
  * Get CSS class for terminal color
@@ -46,6 +75,17 @@ function getColorClass(color?: TerminalColor): string {
  */
 function renderPlainContent(content: string) {
   return <span className="text-terminal-white">{content}</span>;
+}
+
+function renderContent(
+  content: string | FormattedOutput,
+  lineId: string,
+  inheritTextColor: boolean
+) {
+  if (typeof content !== "string") {
+    return renderFormattedOutput(content, lineId);
+  }
+  return inheritTextColor ? content : renderPlainContent(content);
 }
 
 /**
@@ -92,7 +132,7 @@ function renderFormattedOutput(content: FormattedOutput, lineId: string) {
  * - Bold text support
  */
 export function TerminalOutput({ line }: TerminalOutputProps) {
-  const displayedContent = line.displayedContent || line.content;
+  const displayedContent = line.displayedContent ?? line.content;
 
   if (line.type === "command") {
     return (
@@ -107,49 +147,17 @@ export function TerminalOutput({ line }: TerminalOutputProps) {
     );
   }
 
-  if (line.type === "error") {
-    return (
-      <div className="terminal-line">
-        <div className="terminal-output text-terminal-red">
-          {typeof displayedContent === "string"
-            ? renderPlainContent(displayedContent)
-            : renderFormattedOutput(displayedContent, line.id)}
-        </div>
-      </div>
-    );
-  }
-
-  if (line.type === "info") {
-    return (
-      <div className="terminal-line">
-        <div className="terminal-output text-terminal-cyan">
-          {typeof displayedContent === "string"
-            ? renderPlainContent(displayedContent)
-            : renderFormattedOutput(displayedContent, line.id)}
-        </div>
-      </div>
-    );
-  }
-
-  if (line.type === "welcome") {
-    return (
-      <div className="terminal-line">
-        <div className="text-terminal-cyan">
-          {typeof displayedContent === "string"
-            ? renderPlainContent(displayedContent)
-            : renderFormattedOutput(displayedContent, line.id)}
-        </div>
-      </div>
-    );
-  }
-
-  // Default output type
   return (
     <div className="terminal-line">
-      <div className="terminal-output">
-        {typeof displayedContent === "string"
-          ? renderPlainContent(displayedContent)
-          : renderFormattedOutput(displayedContent, line.id)}
+      <div
+        className={OUTPUT_CLASSES[line.type]}
+        {...OUTPUT_ATTRIBUTES[line.type]}
+      >
+        {renderContent(
+          displayedContent,
+          line.id,
+          INHERIT_TEXT_COLOR[line.type]
+        )}
       </div>
     </div>
   );

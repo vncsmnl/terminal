@@ -1,5 +1,5 @@
 import React, { useReducer, useRef, useEffect, useCallback } from "react";
-import { getCommandOutput } from "@/lib/commands";
+import { getCommandOutput, registerSecret } from "@/lib/commands";
 import { TerminalOutput } from "./TerminalOutput";
 import type { FormattedOutput } from "@/lib/formatting";
 
@@ -20,15 +20,14 @@ const INITIAL_LINES: TerminalLine[] = [
     id: "2",
     type: "welcome",
     content: "Type help for instructions on how to use this terminal",
-    displayedContent:
-      "Type help for instructions on how to use this terminal",
+    displayedContent: "Type help for instructions on how to use this terminal",
     isComplete: true,
   },
 ];
 
 interface TerminalLine {
   id: string;
-  type: "command" | "output" | "error" | "info" | "welcome";
+  type: "command" | "output" | "error" | "info" | "welcome" | "secret";
   content: string | FormattedOutput;
   command?: string;
   displayedContent?: string | FormattedOutput;
@@ -169,10 +168,7 @@ export default function Terminal() {
 
   // Render output character by character
   const renderOutputLine = useCallback(
-    async (
-      lineId: string,
-      content: string | FormattedOutput
-    ) => {
+    async (lineId: string, content: string | FormattedOutput) => {
       if (Array.isArray(content)) {
         const displayedSegments: FormattedOutput = [];
         let currentSegmentIndex = 0;
@@ -254,6 +250,9 @@ export default function Terminal() {
 
       try {
         const result = await getCommandOutput(command);
+        const discovery = result.secretId
+          ? registerSecret(result.secretId)
+          : undefined;
 
         if (result.content === "CLEAR") {
           dispatch({ type: "CLEAR" });
@@ -275,6 +274,24 @@ export default function Terminal() {
           });
 
           await renderOutputLine(outputId, result.content);
+
+          if (discovery?.newlyFound) {
+            const notice = discovery.complete
+              ? "ALL TRACES RECOVERED — ACHIEVEMENT UNLOCKED: CARTOGRAPHER"
+              : `NEW TRACE RECOVERED [${discovery.count}/4]`;
+            const noticeId = `secret-${Date.now()}`;
+            dispatch({
+              type: "ADD_OUTPUT_LINE",
+              outputLine: {
+                id: noticeId,
+                type: "secret",
+                content: notice,
+                displayedContent: "",
+                isComplete: false,
+              },
+            });
+            await renderOutputLine(noticeId, notice);
+          }
         }
       } catch (error) {
         console.error("Command error:", error);
@@ -284,8 +301,7 @@ export default function Terminal() {
             id: `error-${Date.now()}`,
             type: "error",
             content: "An error occurred while executing the command.",
-            displayedContent:
-              "An error occurred while executing the command.",
+            displayedContent: "An error occurred while executing the command.",
             isComplete: true,
           },
         });
