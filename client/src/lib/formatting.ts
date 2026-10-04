@@ -78,32 +78,10 @@ export const text = {
 };
 
 /**
- * Convert FormattedOutput to plain string for display
- */
-export function formatToString(output: FormattedOutput): string {
-  return output.map(segment => segment.text).join("");
-}
-
-/**
  * Create a simple header
  */
 export function createHeader(title: string): FormattedOutput {
   return [text.primary(title.toUpperCase(), true), text.default("\n\n")];
-}
-
-/**
- * Create a labeled entry (key: value)
- */
-export function createEntry(
-  label: string,
-  value: string,
-  valueColor: TerminalColor = "default"
-): FormattedOutput {
-  return [
-    text.primary(label + ": ", true),
-    { text: value, color: valueColor },
-    text.default("\n"),
-  ];
 }
 
 /**

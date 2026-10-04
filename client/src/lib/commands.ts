@@ -13,7 +13,6 @@ import {
   type FormattedOutput,
   text,
   createHeader,
-  createEntry,
   createLink,
   createListItem,
   createBullet,
