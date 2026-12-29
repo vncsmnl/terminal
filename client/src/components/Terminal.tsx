@@ -168,7 +168,25 @@ export default function Terminal() {
 
   // Render output character by character
   const renderOutputLine = useCallback(
-    async (lineId: string, content: string | FormattedOutput) => {
+    async (
+      lineId: string,
+      content: string | FormattedOutput,
+      revealBySegment = false
+    ) => {
+      if (Array.isArray(content) && revealBySegment) {
+        for (let shown = 1; shown <= content.length; shown++) {
+          dispatch({
+            type: "UPDATE_LINE_CONTENT",
+            lineId,
+            displayedContent: content.slice(0, shown),
+          });
+          await new Promise(resolve => setTimeout(resolve, TYPING_SPEED_MS));
+        }
+
+        dispatch({ type: "COMPLETE_LINE", lineId });
+        return;
+      }
+
       if (Array.isArray(content)) {
         const displayedSegments: FormattedOutput = [];
         let currentSegmentIndex = 0;
@@ -273,7 +291,11 @@ export default function Terminal() {
             },
           });
 
-          await renderOutputLine(outputId, result.content);
+          await renderOutputLine(
+            outputId,
+            result.content,
+            result.revealBySegment
+          );
 
           if (discovery?.newlyFound) {
             const notice = discovery.complete

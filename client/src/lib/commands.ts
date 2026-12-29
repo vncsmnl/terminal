@@ -17,11 +17,14 @@ import {
   createBullet,
   combine,
 } from "./formatting";
+import { PORTRAIT, PORTRAIT_WIDTH } from "./portrait";
 
 interface CommandOutput {
   content: string | FormattedOutput;
   error: boolean;
   secretId?: SecretId;
+  /** Reveal whole segments instead of characters, for large outputs. */
+  revealBySegment?: boolean;
 }
 
 const SECRET_IDS = ["signal", "root", "rwx", "bigon"] as const;
@@ -269,11 +272,65 @@ function openDestination(slug: string | undefined): CommandOutput {
   };
 }
 
+const PROFILE_WIDTH = 62;
+
+function profileHeader(title: string): FormattedOutput {
+  return [
+    text.accent(title, true),
+    text.muted(` ${"─".repeat(PROFILE_WIDTH - title.length - 1)}`),
+  ];
+}
+
+/** One `. Key: ..... value` row; dot leaders are dropped on narrow screens. */
+function profileRow(
+  label: string,
+  value: string,
+  isWide: boolean,
+  url?: string
+): FormattedOutput {
+  const dots = Math.max(PROFILE_WIDTH - label.length - value.length - 5, 1);
+  return [
+    text.muted(". "),
+    text.primary(`${label}:`, true),
+    text.muted(isWide ? ` ${".".repeat(dots)} ` : " "),
+    url ? { text: value, color: "secondary", url } : text.default(value),
+  ];
+}
+
+async function fetchGitHubStats() {
+  const api = "https://api.github.com/users/vncsmnl";
+  try {
+    const signal = AbortSignal.timeout(2500);
+    const [user, repos] = await Promise.all(
+      [api, `${api}/repos?per_page=100`].map(async url => {
+        const response = await fetch(url, { signal });
+        if (!response.ok) throw new Error(`GitHub API: ${response.status}`);
+        return response.json();
+      })
+    );
+    return {
+      repos: String(user.public_repos),
+      stars: String(
+        (repos as { stargazers_count: number }[]).reduce(
+          (total, repo) => total + repo.stargazers_count,
+          0
+        )
+      ),
+      followers: String(user.followers),
+    };
+  } catch {
+    // Offline or rate limited: the card is still complete without live stats.
+    return undefined;
+  }
+}
+
 const commands: Record<string, (args: string[]) => Promise<CommandOutput>> = {
   help: async () => {
     const output = combine(createHeader("AVAILABLE COMMANDS"), [
       text.primary("about       ", true),
       text.default("- Learn about me\n"),
+      text.primary("whoami      ", true),
+      text.default("- See my profile card\n"),
       text.primary("work        ", true),
       text.default("- Trace my current work\n"),
       text.primary("research    ", true),
@@ -335,9 +392,78 @@ const commands: Record<string, (args: string[]) => Promise<CommandOutput>> = {
     return { content: output, error: false };
   },
 
+  whoami: async () => {
+    const stats = await fetchGitHubStats();
+    const isWide = window.innerWidth >= 1000;
+    const row = (label: string, value: string, url?: string) =>
+      profileRow(label, value, isWide, url);
+    const stack = (category: string) =>
+      PORTFOLIO_DATA.stack.find(item => item.category === category)?.tech ?? "";
+    const { social } = PORTFOLIO_DATA;
+
+    const info: FormattedOutput[] = [
+      isWide
+        ? profileHeader("vinic@vncsmnl")
+        : [text.accent("vinic@vncsmnl", true)],
+      row("OS", PC_INFO.os),
+      row("Host", "Aequitas Tech"),
+      row("Kernel", "Senior Developer"),
+      row("Shell", PC_INFO.shell),
+      row("Location", PORTFOLIO_DATA.about.location),
+      [],
+      row("Languages", PORTFOLIO_DATA.about.skills),
+      row("Stack.Frontend", stack("Frontend")),
+      row("Stack.Backend", stack("Backend")),
+      row("Stack.Database", stack("Database")),
+      [],
+      row("Research.Degree", "PhD student, Computer Science"),
+      row("Research.Topics", "Bioinformatics, MSA, parallel search"),
+      [],
+      isWide ? profileHeader("- Contact") : [text.accent("- Contact", true)],
+      row("Email", PORTFOLIO_DATA.email, `mailto:${PORTFOLIO_DATA.email}`),
+      row("GitHub", "vncsmnl", social.github),
+      row("LinkedIn", "vncsmnl", social.linkedin),
+      row("Website", "vini.thedev.id", social.portfolio),
+      ...(stats
+        ? [
+            isWide
+              ? profileHeader("- GitHub Stats")
+              : [text.accent("- GitHub Stats", true)],
+            row("Repos", stats.repos),
+            row("Stars", stats.stars),
+            row("Followers", stats.followers),
+          ]
+        : []),
+    ];
+
+    if (!isWide) {
+      return {
+        content: [
+          // Phones fit about 34 columns, so crop the shoulders, not the face.
+          ...PORTRAIT.map(line => text.default(`${line.slice(8, 41)}\n`)),
+          text.default("\n"),
+          ...info.flatMap(line => [...line, text.default("\n")]),
+        ],
+        error: false,
+        revealBySegment: true,
+      };
+    }
+
+    const height = Math.max(PORTRAIT.length, info.length);
+    return {
+      content: Array.from({ length: height }, (_, index) => [
+        text.default((PORTRAIT[index] ?? "").padEnd(PORTRAIT_WIDTH + 3)),
+        ...(info[index] ?? []),
+        text.default("\n"),
+      ]).flat(),
+      error: false,
+      revealBySegment: true,
+    };
+  },
+
   work: async () => ({
     content: combine(createHeader("CURRENT NODE"), [
-      text.default("Senior Developer at IGESDF.\n"),
+      text.default("Senior Developer at Aequitas Tech.\n"),
       text.muted(
         "Data architecture, service integration, cataloging pipelines, and local LLM workflows.\n"
       ),
